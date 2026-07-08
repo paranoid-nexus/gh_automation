@@ -1,0 +1,33 @@
+name: CAF Branch Init
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "CAF tag to pull from"
+        required: true
+        default: "LA.QSSI.17.0.r1-07200-qssi.0"
+      branch:
+        description: "Target branch name on your forks"
+        required: true
+        default: "17"
+      force:
+        description: "Overwrite branch if it already exists"
+        type: boolean
+        default: false
+
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run branch init
+        env:
+          CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
+        run: |
+          python3 scripts/caf_branch_init.py \
+            --tag "${{ inputs.tag }}" \
+            --branch "${{ inputs.branch }}" \
+            --manifest manifest.xml \
+            ${{ inputs.force && '--force' || '' }}

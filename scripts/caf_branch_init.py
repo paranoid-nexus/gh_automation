@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""
+Bootstrap fork branches from a CAF tag.
+For each project in your manifest, resolve the CAF revision at the given tag,
+fetch that commit, and push it as a new branch on your fork.
+No clone of your fork's existing history, no merge — just a fresh branch
+pointing at the CAF commit. If the branch already exists on the fork, skip
+(pass --force to overwrite).
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+def run(cmd, cwd=None, check=True):
+    print(f"+ {' '.join(cmd)}", flush=True)
+    return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+
+def fetch_caf_manifest(repo_url, tag, workdir):
+    dest = os.path.join(workdir, f"caf_manifest_{tag.replace('/', '_')}")
+    if os.path.exists(dest):
+        shutil.rmtree(dest)
+    run(["git", "clone", "--depth", "1", "--branch", tag, repo_url, dest])
+    return dest
+
+def parse_caf_manifest(manifest_dir, xml_file, _seen=None):
+    if _seen is None:
+        _seen = set()
+    if xml_file in _seen:
+        return {}, {}
+    _seen.add(xml_file)
+
+    path = os.path.join(manifest_dir, xml_file)
+    if not os.path.exists(path):
+        print(f"  ! manifest include not found: {xml_file}")
+        return {}, {}
+
+    tree = ET.parse(path)
+    root = tree.getroot()
+    remotes = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
+    default_el = root.find("default")
+    default_remote = default_el.get("remote") if default_el is not None else None
+
+    proj_els = root.findall("project")
+    inc_els = root.findall("include")
+    print(f"  parsed {xml_file}: {len(proj_els)} projects, includes={[i.get('name') for i in inc_els]}")
+
+    projects = {}
+    for p in proj_els:
+        name = p.get("name")
+        path_ = p.get("path", name)
+        rev = p.get("revision")
+        remote = p.get("remote", default_remote)
+        projects[path_] = {"name": name, "revision": rev, "remote": remote}
+
+    for inc in inc_els:
+        inc_projects, inc_remotes = parse_caf_manifest(manifest_dir, inc.get("name"), _seen)
+        projects.update(inc_projects)
+        remotes.update(inc_remotes)
+
+    return projects, remotes
+
+def caf_project_url(remotes, remote_name, project_name):
+    base = remotes.get(remote_name, "").rstrip("/")
+    return f"{base}/{project_name}.git"
+
+def branch_exists(fork_url, branch):
+    r = run(["git", "ls-remote", "--heads", fork_url, branch], check=False)
+    return bool(r.stdout.strip())
+
+def push_branch(caf_url, caf_rev, fork_url, branch, workdir, push_token, force):
+    push_url = fork_url
+    if push_token and fork_url.startswith("https://github.com/"):
+        push_url = fork_url.replace(
+            "https://github.com/", f"https://x-access-token:{push_token}@github.com/"
+        )
+
+    tmp = os.path.join(workdir, "tmp_repo")
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    os.makedirs(tmp, exist_ok=True)
+
+    run(["git", "init", tmp])
+    run(["git", "remote", "add", "caf", caf_url], cwd=tmp)
+    run(["git", "fetch", "caf", caf_rev], cwd=tmp)
+
+    push_cmd = ["git", "push"]
+    if force:
+        push_cmd.append("--force")
+    push_cmd += [push_url, f"FETCH_HEAD:refs/heads/{branch}"]
+    run(push_cmd, cwd=tmp)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.17.0.r1-07200-qssi.0")
+    ap.add_argument("--branch", required=True, help="Target branch on your fork, e.g. 17")
+    ap.add_argument("--manifest", default="manifest.xml", help="Your project list: path/name/remote")
+    ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
+    ap.add_argument("--github-org", default="OctaviOS-Plus")
+    ap.add_argument("--workdir", default="_caf_bootstrap")
+    ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
+    ap.add_argument("--force", action="store_true", help="Overwrite branch if it already exists")
+    args = ap.parse_args()
+
+    os.makedirs(args.workdir, exist_ok=True)
+
+    caf_dir = fetch_caf_manifest(args.caf_manifest_url, args.tag, args.workdir)
+    caf_projects, caf_remotes = parse_caf_manifest(caf_dir, f"{args.tag}.xml")
+
+    my_tree = ET.parse(args.manifest)
+    my_root = my_tree.getroot()
+
+    results = []
+    for p in my_root.findall("project"):
+        path = p.get("path")
+        fork_name = p.get("name")
+        fork_url = f"https://github.com/{args.github_org}/{fork_name}.git"
+
+        if path not in caf_projects:
+            results.append({"repo": path, "status": "not_in_caf_tag"})
+            continue
+
+        caf_rev = caf_projects[path]["revision"]
+        remote_name = caf_projects[path]["remote"]
+        caf_project_name = caf_projects[path]["name"]
+        caf_url = caf_project_url(caf_remotes, remote_name, caf_project_name)
+
+        exists = branch_exists(fork_url, args.branch)
+        if exists and not args.force:
+            results.append({"repo": path, "status": "branch_exists_skip"})
+            continue
+
+        try:
+            push_branch(caf_url, caf_rev, fork_url, args.branch, args.workdir, args.push_token, args.force)
+            results.append({"repo": path, "status": "pushed", "revision": caf_rev, "branch": args.branch})
+        except subprocess.CalledProcessError as e:
+            results.append({"repo": path, "status": "error", "detail": (e.stdout or "") + (e.stderr or "")})
+
+    print("\n=== BRANCH BOOTSTRAP SUMMARY ===")
+    for r in results:
+        print(json.dumps(r))
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a") as f:
+            f.write(f"## CAF Branch Bootstrap: {args.tag} -> {args.branch}\n\n")
+            f.write("| Repo | Status | Detail |\n|---|---|---|\n")
+            for r in results:
+                detail = r.get("revision") or r.get("detail", "")[:200]
+                f.write(f"| {r['repo']} | {r['status']} | {detail} |\n")
+
+    if any(r["status"] == "error" for r in results):
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
