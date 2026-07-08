@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+
+  <!-- Build -->
+  <project path="build/make" name="android_build_make" remote="nexus" >
+    <copyfile src="core/root.mk" dest="Makefile" />
+    <linkfile src="CleanSpec.mk" dest="build/CleanSpec.mk" />
+    <linkfile src="buildspec.mk.default" dest="build/buildspec.mk.default" />
+    <linkfile src="core" dest="build/core" />
+    <linkfile src="envsetup.sh" dest="build/envsetup.sh" />
+    <linkfile src="target" dest="build/target" />
+    <linkfile src="tools" dest="build/tools" />
+  </project>
+  <project path="build/soong" name="android_build_soong" remote="nexus" >
+    <linkfile src="root.bp" dest="Android.bp" />
+    <linkfile src="bootstrap.bash" dest="bootstrap.bash" />
+  </project>
+
+  <project path="art" name="android_art" remote="nexus" />
+  <project path="bionic" name="android_bionic" remote="nexus" />
+
+  <!-- Bootable -->
+  <project path="bootable/recovery" name="android_bootable_recovery" remote="nexus" />
+
+  <!-- External -->
+  <project path="external/arm-optimized-routines" name="android_external_arm-optimized-routines" remote="nexus" />
+  <project path="external/avb" name="android_external_avb" remote="nexus" />
+  <project path="external/bouncycastle" name="android_external_bouncycastle" remote="nexus" />
+  <project path="external/dng_sdk" name="android_external_dng_sdk" remote="nexus" />
+  <project path="external/dtc" name="android_external_dtc" remote="nexus" />
+  <project path="external/e2fsprogs" name="android_external_e2fsprogs" remote="nexus" />
+  <project path="external/gptfdisk" name="android_external_gptfdisk" remote="nexus" />
+  <project path="external/jemalloc_new" name="android_external_jemalloc-new" remote="nexus" />
+  <project path="external/json-c" name="android_external_json-c" remote="nexus" /> 
+  <project path="external/mksh" name="android_external_mksh" remote="nexus" />
+  <project path="external/tinycompress" name="android_external_tinycompress" remote="nexus" />
+  <project path="external/zstd" name="android_external_zstd" remote="nexus" />
+
+  <!-- Framework -->
+  <project path="frameworks/av" name="android_frameworks_av" remote="nexus" />
+  <project path="frameworks/base" name="android_frameworks_base" remote="nexus" />
+  <project path="frameworks/libs/systemui" name="android_frameworks_libs_systemui" remote="nexus" />
+  <project path="frameworks/native" name="android_frameworks_native" remote="nexus" />
+  <project path="frameworks/opt/net/wifi" name="android_frameworks_opt_net_wifi" remote="nexus" />
+  <project path="frameworks/opt/telephony" name="android_frameworks_opt_telephony" remote="nexus" />
+
+  <!-- Hardware -->
+  <project path="hardware/interfaces" name="android_hardware_interfaces" remote="nexus" />
+  <project path="hardware/libhardware" name="android_hardware_libhardware" remote="nexus" />
+  <project path="hardware/nexus/interfaces" name="android_hardware_nexus_interfaces" remote="nexus" />
+
+  <!-- Kernel -->
+  <project path="kernel/configs" name="android_kernel_configs" remote="nexus" />
+
+  <!-- Packages -->
+  <project path="packages/apps/Dialer" name="android_packages_apps_Dialer" remote="nexus" />
+  <project path="packages/apps/Launcher3" name="android_packages_apps_Launcher3" remote="nexus" />
+  <project path="packages/apps/Messaging" name="android_packages_apps_Messaging" remote="nexus" />
+  <project path="packages/apps/NexusLab" name="android_packages_apps_NexusLab" remote="nexus" />
+  <project path="packages/apps/Settings" name="android_packages_apps_Settings" remote="nexus" />
+  <project path="packages/apps/SettingsIntelligence" name="android_packages_apps_SettingsIntelligence" remote="nexus" />
+  <project path="packages/apps/ThemePicker" name="android_packages_apps_ThemePicker" remote="nexus" />
+  <project path="packages/modules/Bluetooth" name="android_packages_modules_Bluetooth" remote="nexus" />
+  <project path="packages/modules/Connectivity" name="android_packages_modules_Connectivity" remote="nexus" />
+  <project path="packages/modules/Nfc" name="android_packages_modules_Nfc" remote="nexus" />
+  <project path="packages/modules/Permission" name="android_packages_modules_Permission" remote="nexus" />
+  <project path="packages/modules/StatsD" name="android_packages_modules_StatsD" remote="nexus" />
+  <project path="packages/modules/Wifi" name="android_packages_modules_Wifi" remote="nexus" />
+  <project path="packages/services/DeviceAsWebcam" name="android_packages_services_DeviceAsWebcam" remote="nexus" />
+  <project path="packages/services/Telecomm" name="android_packages_services_Telecomm" remote="nexus" />
+  <project path="packages/services/Telephony" name="android_packages_services_Telephony" remote="nexus" />
+
+  <!-- System -->
+  <project path="system/core" name="android_system_core" remote="nexus" />
+  <project path="system/media" name="android_system_media" remote="nexus" />
+  <project path="system/memory/lmkd" name="android_system_memory_lmkd" remote="nexus" />
+  <project path="system/memory/libmeminfo" name="android_system_memory_libmeminfo" remote="nexus" />
+  <project path="system/netd" name="android_system_netd" remote="nexus" />
+  <project path="system/sepolicy" name="android_system_sepolicy" remote="nexus" />
+  <project path="system/update_engine" name="android_system_update_engine" remote="nexus" />
+
+</manifest>

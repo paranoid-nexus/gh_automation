@@ -1,0 +1,23 @@
+name: Set Default Branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to set as default on all forks"
+        required: true
+        default: "17"
+
+jobs:
+  set-default:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set default branch
+        env:
+          CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
+        run: |
+          python3 scripts/set_default_branch.py \
+            --branch "${{ inputs.branch }}" \
+            --manifest manifest.xml

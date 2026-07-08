@@ -1,0 +1,33 @@
+name: CAF Tag Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: "Previous CAF tag"
+        required: true
+        default: "LA.QSSI.17.0.r1-07200-qssi.0"
+      new_tag:
+        description: "New CAF tag to sync to"
+        required: true
+        default: "LA.QSSI.17.0.r1-08000-qssi.0"
+      branch:
+        description: "Branch on your forks to merge into"
+        required: true
+        default: "17"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run CAF sync
+        env:
+          CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
+        run: |
+          python3 scripts/caf_sync.py \
+            --old-tag "${{ inputs.old_tag }}" \
+            --new-tag "${{ inputs.new_tag }}" \
+            --branch "${{ inputs.branch }}" \
+            --manifest manifest.xml
