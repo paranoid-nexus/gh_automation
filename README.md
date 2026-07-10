@@ -69,3 +69,25 @@ become the repo's default (e.g. `17`).
 every target repo — Contents write (used for pushes) is not enough for
 changing the default branch. Uses the same `CAF_PUSH_TOKEN` secret; add the
 Administration scope to it if it's missing.
+
+## 4. CAF Tag Watch — `caf-tag-watch.yml`
+
+Watches CAF's manifest repo for new tags matching a prefix (default
+`LA.QSSI.17.0.r1`) and opens a GitHub issue when one shows up.
+
+**What it does:**
+- Runs on a schedule (every 6 hours) or manually.
+- Lists tags on CAF's manifest repo, filters by prefix, finds the latest by
+  build number.
+- Compares against the last known tag in `caf_tag_state.json`.
+  - Same → nothing happens.
+  - Newer → opens a GitHub issue listing the new tag(s) and the
+    old_tag/new_tag values to plug into Tag Sync, then updates the state
+    file and commits it back.
+
+**Setup:** create `caf_tag_state.json` in repo root with your current known
+tag so it doesn't immediately fire on first run:
+```json
+{
+  "last_tag": "LA.QSSI.17.0.r1-07200-qssi.0"
+}

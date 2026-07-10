@@ -1,0 +1,33 @@
+name: CAF Tag Watch
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # every 6 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for new CAF tags
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_new_caf_tags.py \
+            --prefix "LA.QSSI.17.0.r1" \
+            --github-org "NexusOS-Plus" \
+            --github-repo "automation"
+
+      - name: Commit updated tag state
+        run: |
+          git config user.email "ci@nexusos.local"
+          git config user.name "CAF Tag Watch"
+          git add caf_tag_state.json
+          git diff --cached --quiet || git commit -m "Update CAF tag state"
+          git push
