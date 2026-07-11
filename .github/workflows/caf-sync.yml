@@ -30,4 +30,4 @@ jobs:
             --old-tag "${{ inputs.old_tag }}" \
             --new-tag "${{ inputs.new_tag }}" \
             --branch "${{ inputs.branch }}" \
-            --manifest manifest.xml
+            --manifest caf_manifest.xml
