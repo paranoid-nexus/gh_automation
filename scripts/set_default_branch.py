@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Set the default branch on every fork listed in manifest.xml.
-Uses GitHub REST API (PATCH /repos/{owner}/{repo}) — requires a token with
-Administration: write permission on each target repo, not just Contents.
+Set the default branch on every fork listed across one or more manifest
+files. Uses GitHub REST API (PATCH /repos/{owner}/{repo}) — requires a token
+with Administration: write permission on each target repo, not just
+Contents.
 """
 import argparse
 import json
@@ -40,7 +41,7 @@ def branch_exists_on_github(token, org, repo_name, branch):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--branch", required=True, help="Branch to set as default, e.g. 17")
-    ap.add_argument("--manifest", default="caf_manifest.xml")
+    ap.add_argument("--manifest", nargs="+", default=["caf_manifest.xml", "lineage_manifest.xml"])
     ap.add_argument("--github-org", default="OctaviOS-Plus")
     ap.add_argument("--token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     args = ap.parse_args()
@@ -49,11 +50,20 @@ def main():
         print("! no token provided (set CAF_PUSH_TOKEN)")
         sys.exit(1)
 
-    tree = ET.parse(args.manifest)
-    root = tree.getroot()
+    seen = set()
+    projects = []
+    for manifest_path in args.manifest:
+        tree = ET.parse(manifest_path)
+        root = tree.getroot()
+        for p in root.findall("project"):
+            repo_name = p.get("name")
+            if repo_name in seen:
+                continue
+            seen.add(repo_name)
+            projects.append(p)
 
     results = []
-    for p in root.findall("project"):
+    for p in projects:
         repo_name = p.get("name")
         path = p.get("path")
 
