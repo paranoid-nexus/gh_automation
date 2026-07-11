@@ -1,0 +1,33 @@
+name: Lineage Branch Init
+
+on:
+  workflow_dispatch:
+    inputs:
+      los_branch:
+        description: "LineageOS upstream branch to pull from"
+        required: true
+        default: "lineage-24.0"
+      target_branch:
+        description: "Branch name to create on your forks"
+        required: true
+        default: "17"
+      force:
+        description: "Overwrite branch if it already exists"
+        type: boolean
+        default: false
+
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run lineage branch init
+        env:
+          CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
+        run: |
+          python3 scripts/lineage_branch_init.py \
+            --los-branch "${{ inputs.los_branch }}" \
+            --target-branch "${{ inputs.target_branch }}" \
+            --manifest lineage_manifest.xml \
+            ${{ inputs.force && '--force' || '' }}
