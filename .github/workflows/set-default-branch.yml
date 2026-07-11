@@ -19,5 +19,4 @@ jobs:
           CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
         run: |
           python3 scripts/set_default_branch.py \
-            --branch "${{ inputs.branch }}" \
-            --manifest manifest.xml
+            --branch "${{ inputs.branch }}"
