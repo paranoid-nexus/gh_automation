@@ -1,71 +1,71 @@
 # Automation
 
 Scripts and GitHub Actions for NexusOS repo maintenance — CAF tag tracking,
-branch bootstrapping, and default branch management.
+Upstream branch bootstrapping, and default branch management.
 
-Repo list lives in **`manifest.xml`** (path + fork name per project) — both
-scripts below read from it, so it's the single source of truth. No separate
-config file needed.
+Two manifest files, both just `<project path="..." name="..." remote="..." />`
+lists:
+- **`caf_manifest.xml`** — CAF-tracked repos (build/soong, frameworks/base, etc)
+- **`lineage_manifest.xml`** — LineageOS-tracked repos (only `remote="nexus"`
+  entries get touched by automation; `los`/`nexus-gitlab` entries are skipped)
 
 ## 1. CAF Tag Sync — `caf-sync.yml`
 
 Keeps an existing branch up to date as CAF ships new tags.
 
-**What it does:**
-- Diffs project revisions between an old CAF tag and a new CAF tag (from CAF's
-  own manifest, `manifest_repo_url` in the script — not your `caf_manifest.xml`).
-- For each repo in `caf_manifest.xml`:
-  - Revision unchanged → skip, log `up_to_date`. No clone happens.
-  - Revision changed → clone your fork's target branch, fetch the CAF
-    revision, `git merge`, push.
-  - Merge conflict → abort merge, log `conflict`, move to next repo. Nothing
-    partial gets pushed.
+- Diffs project revisions between an old CAF tag and a new CAF tag.
+- Unchanged → skip (`up_to_date`), no clone.
+- Changed → clone fork's target branch, fetch CAF revision, merge, push.
+- Conflict → abort merge, log it, move on. Nothing partial gets pushed.
 
-**Run it:** Actions → CAF Tag Sync → Run workflow
-- `old_tag` — CAF tag you last synced from
-- `new_tag` — CAF tag to sync to
-- `branch` — branch on your forks to merge into (e.g. `17`)
-
-**Requires:** the target branch must already exist on every fork (use Branch
-Init below first if it doesn't).
+**Run:** old_tag, new_tag, branch. Target branch must already exist on every
+fork (run Branch Init first if not).
 
 ## 2. CAF Branch Init — `caf-branch-init.yml`
 
-Bootstraps a brand new branch on your forks directly from a CAF tag. No
-merge, no existing history required — just pushes the CAF commit (with full
-history) as a new branch.
+Bootstraps a new branch on your forks directly from a CAF tag. No merge — 
+resolves each repo's revision at that tag, fetches full history, pushes as
+a new branch.
 
-**What it does:**
-- For each repo in `caf_manifest.xml`, resolves the CAF revision at the given
-  tag.
-- Fetches that commit (full history, not shallow — needed so future
-  `caf-sync` merges have a common ancestor to diff against).
-- Pushes it to `https://github.com/<github-org>/<fork-name>.git` as
-  `refs/heads/<branch>`.
-- If the branch already exists on a fork, skips it (`branch_exists_skip`)
-  unless `force` is checked, in which case it force-pushes.
+**Run:** tag, branch, force (overwrite if branch exists).
 
-**Run it:** Actions → CAF Branch Init → Run workflow
-- `tag` — CAF tag to bootstrap from
-- `branch` — branch name to create on your forks (e.g. `17`)
-- `force` — overwrite if branch already exists (default off)
+## 3. Lineage Branch Init — `lineage-branch-init.yml`
 
-## 3. Set Default Branch — `set-default-branch.yml`
+Same idea as CAF Branch Init, but for `lineage_manifest.xml` repos
+(`remote="nexus"` only). Pulls directly from
+`github.com/LineageOS/<name>` at a given branch (default `lineage-24.0`),
+pushes full history to your fork as a new branch.
 
-Sets the default branch on every fork listed in `manifest.xml` via the
-GitHub API. Useful after Branch Init creates a new branch and you want it to
-become the repo's default (e.g. `17`).
+**Run:** los_branch, target_branch, force.
 
-**What it does:**
-- For each repo in `manifest.xml`, checks the target branch actually exists
-  on that fork.
-  - Doesn't exist → skip, log `branch_missing_skip`.
-  - Exists → `PATCH` the repo's `default_branch` via GitHub API.
+## 4. Set Default Branch — `set-default-branch.yml`
 
-**Run it:** Actions → Set Default Branch → Run workflow
-- `branch` — branch to set as default (e.g. `17`)
+Sets the default branch on every fork across **both** manifests via the
+GitHub API. Skips repos where the target branch doesn't exist yet.
 
-**Requires:** PAT needs **Administration: Read and write** permission on
-every target repo — Contents write (used for pushes) is not enough for
-changing the default branch. Uses the same `CAF_PUSH_TOKEN` secret; add the
-Administration scope to it if it's missing.
+**Run:** branch.
+
+**Requires:** PAT needs **Administration: Read and write**, not just
+Contents — add this scope to `CAF_PUSH_TOKEN` if missing.
+
+## 5. CAF Tag Watch — `caf-tag-watch.yml`
+
+Runs every 6 hours, checks CAF for new `LA.QSSI.17.0.r1` tags, opens a
+GitHub issue (+ Telegram ping if `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`
+secrets are set) when one shows up.
+
+## Setup
+
+1. `caf_manifest.xml` + `lineage_manifest.xml` in repo root.
+2. `CAF_PUSH_TOKEN` secret — write access to every fork repo, plus
+   Administration scope for Set Default Branch.
+3. For Tag Watch: `caf_tag_state.json` with your current known tag, e.g.
+   `{"last_tag": "LA.QSSI.17.0.r1-07200-qssi.0"}`.
+
+## Typical flow
+
+1. New branch → **Branch Init** (CAF) and/or **Lineage Branch Init**.
+2. **Set Default Branch** once it exists everywhere.
+3. Leave **Tag Watch** running — it'll tell you when to sync.
+4. New CAF tag → **Tag Sync** with old_tag/new_tag/branch.
+5. Conflicts get logged, not auto-resolved — check job summary, fix locally.
