@@ -1,0 +1,28 @@
+name: Lineage Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      los_branch:
+        description: "LineageOS upstream branch to sync from"
+        required: true
+        default: "lineage-24.0"
+      target_branch:
+        description: "Branch on your forks to merge into"
+        required: true
+        default: "17"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run lineage sync
+        env:
+          CAF_PUSH_TOKEN: ${{ secrets.CAF_PUSH_TOKEN }}
+        run: |
+          python3 scripts/lineage_sync.py \
+            --los-branch "${{ inputs.los_branch }}" \
+            --target-branch "${{ inputs.target_branch }}" \
+            --manifest lineage_manifest.xml

@@ -31,12 +31,28 @@ a new branch.
 
 ## 3. Lineage Branch Init — `lineage-branch-init.yml`
 
-Same idea as CAF Branch Init, but for `lineage_manifest.xml` repos
-(`remote="nexus"` only). Pulls directly from
-`github.com/LineageOS/<name>` at a given branch (default `lineage-24.0`),
-pushes full history to your fork as a new branch.
+Bootstraps a new branch on your forks directly from LineageOS upstream, for
+`lineage_manifest.xml` repos with `remote="nexus"`. Pulls
+`github.com/LineageOS/<name>` at a given branch (default `lineage-24.0`,
+full history), pushes as a new branch on your fork. No merge, same pattern
+as CAF Branch Init.
 
-**Run:** los_branch, target_branch, force.
+**Run it:** Actions → Lineage Branch Init → Run workflow
+- `los_branch` — LineageOS branch to pull from (e.g. `lineage-24.0`)
+- `target_branch` — branch name to create on your forks (e.g. `17`)
+- `force` — overwrite if branch already exists (default off)
+
+## 4. Lineage Sync — `lineage-sync.yml`
+
+Keeps your target branch up to date with LineageOS's rolling
+`lineage-24.0` branch, for `lineage_manifest.xml` repos with
+`remote="nexus"`. No tag to diff (LOS branches move continuously) — checks
+if upstream's tip is already merged (`git merge-base --is-ancestor`), skips
+if so, otherwise merges and pushes. Conflict → abort merge, log, continue.
+
+**Run it:** Actions → Lineage Sync → Run workflow
+- `los_branch` — LineageOS branch to sync from (e.g. `lineage-24.0`)
+- `target_branch` — branch on your forks to merge into (e.g. `17`)
 
 ## 4. Set Default Branch — `set-default-branch.yml`
 
