@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CAF tag sync: diffs project revisions between two CAF manifest tags for the
-repos listed in your manifest.xml (path + fork name + remote).
+repos listed in your caf_manifest.xml (path + fork name + remote).
 Unchanged -> skip (no clone). Changed -> clone fork, fetch CAF rev, merge,
 push. Conflict -> abort merge, log, continue.
 """
@@ -119,7 +119,7 @@ def main():
     ap.add_argument("--old-tag", required=True)
     ap.add_argument("--new-tag", required=True)
     ap.add_argument("--branch", required=True, help="Branch on your forks to merge into, e.g. 17")
-    ap.add_argument("--manifest", default="manifest.xml")
+    ap.add_argument("--manifest", default="caf_manifest.xml")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
     ap.add_argument("--github-org", default="OctaviOS-Plus")
     ap.add_argument("--workdir", default="_caf_work")

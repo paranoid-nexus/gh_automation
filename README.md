@@ -13,8 +13,8 @@ Keeps an existing branch up to date as CAF ships new tags.
 
 **What it does:**
 - Diffs project revisions between an old CAF tag and a new CAF tag (from CAF's
-  own manifest, `manifest_repo_url` in the script — not your `manifest.xml`).
-- For each repo in `manifest.xml`:
+  own manifest, `manifest_repo_url` in the script — not your `caf_manifest.xml`).
+- For each repo in `caf_manifest.xml`:
   - Revision unchanged → skip, log `up_to_date`. No clone happens.
   - Revision changed → clone your fork's target branch, fetch the CAF
     revision, `git merge`, push.
@@ -36,7 +36,7 @@ merge, no existing history required — just pushes the CAF commit (with full
 history) as a new branch.
 
 **What it does:**
-- For each repo in `manifest.xml`, resolves the CAF revision at the given
+- For each repo in `caf_manifest.xml`, resolves the CAF revision at the given
   tag.
 - Fetches that commit (full history, not shallow — needed so future
   `caf-sync` merges have a common ancestor to diff against).

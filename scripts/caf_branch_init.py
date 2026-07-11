@@ -97,7 +97,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.17.0.r1-07200-qssi.0")
     ap.add_argument("--branch", required=True, help="Target branch on your fork, e.g. 17")
-    ap.add_argument("--manifest", default="manifest.xml", help="Your project list: path/name/remote")
+    ap.add_argument("--manifest", default="caf_manifest.xml", help="Your project list: path/name/remote")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
     ap.add_argument("--github-org", default="OctaviOS-Plus")
     ap.add_argument("--workdir", default="_caf_bootstrap")
