@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+
+  <!-- Device -->
+  <project path="device/nexus/sepolicy/common" name="android_device_nexus_sepolicy" remote="nexus" revision="17-common" />
+  <project path="device/nexus/sepolicy/legacy" name="android_device_nexus_sepolicy" remote="nexus" revision="17-legacy" />
+  <project path="device/qcom/common" name="android_device_qcom_common" remote="nexus" />
+
+  <!-- Hardware -->
+  <project path="hardware/nexus/interfaces" name="android_hardware_nexus_interfaces" remote="nexus" />
+
+  <!-- Packages -->
+  <project path="packages/apps/NexusLab" name="android_packages_apps_NexusLab" remote="nexus" />
+
+  <!-- Vendor -->
+  <project path="vendor/nexus" name="android_vendor_nexus" remote="nexus" />
+  <project path="vendor/qcom/common" name="proprietary_vendor_qcom_common" remote="nexus" />
+
+</manifest>
