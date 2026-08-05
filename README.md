@@ -3,11 +3,19 @@
 Scripts and GitHub Actions for OctaviOS repo maintenance — CAF tag tracking,
 Upstream branch bootstrapping, and default branch management.
 
-Two manifest files, both just `<project path="..." name="..." remote="..." />`
-lists:
-- **`caf_manifest.xml`** — CAF-tracked repos (build/soong, frameworks/base, etc)
-- **`lineage_manifest.xml`** — LineageOS-tracked repos (only `remote="octavi"`
+Manifest source: **`https://github.com/OctaviOS-Plus/android_manifest.git`**,
+two files, both just `<project path="..." name="..." remote="..." />` lists:
+- **`octavi.xml`** — CAF-tracked repos (build/soong, frameworks/base, etc)
+- **`lineage.xml`** — LineageOS-tracked repos (only `remote="octavi"`
   entries get touched by automation; `los`/`octavi-gitlab` entries are skipped)
+
+All four scripts (`caf_branch_init.py`, `caf_sync.py`, `lineage_branch_init.py`,
+`lineage_sync.py`) fetch these files from `android_manifest.git` by default —
+there are no local `caf_manifest.xml`/`lineage_manifest.xml` files in this repo
+anymore. Override with:
+- `--manifest-repo` — defaults to `https://github.com/OctaviOS-Plus/android_manifest.git`
+- `--manifest-file` — defaults to `octavi.xml` (CAF scripts) or `lineage.xml` (lineage scripts)
+- `--manifest <path>` — bypass the fetch entirely and use a local file instead
 
 ## 1. CAF Tag Sync — `caf-sync.yml`
 
@@ -32,7 +40,7 @@ a new branch.
 ## 3. Lineage Branch Init — `lineage-branch-init.yml`
 
 Bootstraps a new branch on your forks directly from LineageOS upstream, for
-`lineage_manifest.xml` repos with `remote="octavi"`. Pulls
+`lineage.xml` repos with `remote="octavi"`. Pulls
 `github.com/LineageOS/<name>` at a given branch (default `lineage-24.0`,
 full history), pushes as a new branch on your fork. No merge, same pattern
 as CAF Branch Init.
@@ -45,7 +53,7 @@ as CAF Branch Init.
 ## 4. Lineage Sync — `lineage-sync.yml`
 
 Keeps your target branch up to date with LineageOS's rolling
-`lineage-24.0` branch, for `lineage_manifest.xml` repos with
+`lineage-24.0` branch, for `lineage.xml` repos with
 `remote="octavi"`. No tag to diff (LOS branches move continuously) — checks
 if upstream's tip is already merged (`git merge-base --is-ancestor`), skips
 if so, otherwise merges and pushes. Conflict → abort merge, log, continue.
@@ -54,7 +62,7 @@ if so, otherwise merges and pushes. Conflict → abort merge, log, continue.
 - `los_branch` — LineageOS branch to sync from (e.g. `lineage-24.0`)
 - `target_branch` — branch on your forks to merge into (e.g. `17`)
 
-## 4. Set Default Branch — `set-default-branch.yml`
+## 5. Set Default Branch — `set-default-branch.yml`
 
 Sets the default branch on every fork across **both** manifests via the
 GitHub API. Skips repos where the target branch doesn't exist yet.
@@ -64,7 +72,7 @@ GitHub API. Skips repos where the target branch doesn't exist yet.
 **Requires:** PAT needs **Administration: Read and write**, not just
 Contents — add this scope to `CAF_PUSH_TOKEN` if missing.
 
-## 5. CAF Tag Watch — `caf-tag-watch.yml`
+## 6. CAF Tag Watch — `caf-tag-watch.yml`
 
 Runs every 6 hours, checks CAF for new `LA.QSSI.17.0.r1` tags, opens a
 GitHub issue (+ Telegram ping if `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`
@@ -72,7 +80,10 @@ secrets are set) when one shows up.
 
 ## Setup
 
-1. `caf_manifest.xml` + `lineage_manifest.xml` in repo root.
+1. Nothing to add for the manifests — `octavi.xml`/`lineage.xml` are pulled
+   live from `OctaviOS-Plus/android_manifest.git` on every run. Only need a
+   local override if you're testing against an unpushed manifest change
+   (`--manifest path/to/file.xml`).
 2. `CAF_PUSH_TOKEN` secret — write access to every fork repo, plus
    Administration scope for Set Default Branch.
 3. For Tag Watch: `caf_tag_state.json` with your current known tag, e.g.
