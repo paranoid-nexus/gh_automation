@@ -29,5 +29,4 @@ jobs:
           python3 scripts/caf_branch_init.py \
             --tag "${{ inputs.tag }}" \
             --branch "${{ inputs.branch }}" \
-            --manifest manifest.xml \
             ${{ inputs.force && '--force' || '' }}

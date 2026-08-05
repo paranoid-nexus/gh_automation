@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
 Bootstrap fork branches from LineageOS upstream.
-For every project in lineage_manifest.xml with remote="octavi", fetches the
-LineageOS branch (default lineage-24.0) from github.com/LineageOS/<name>
-and pushes it as a new branch (default 17) on your fork. Full history, no
-merge — same pattern as caf_branch_init.py but sourced directly from LOS's
-GitHub instead of resolving through a CAF manifest.
+For every project with remote="octavi" in the manifest (fetched from
+android_manifest.git/lineage.xml unless --manifest points at a local file),
+fetches the LineageOS branch (default lineage-24.0) from
+github.com/LineageOS/<name> and pushes it as a new branch (default 17) on
+your fork. Full history, no merge — same pattern as caf_branch_init.py but
+sourced directly from LOS's GitHub instead of resolving through a CAF
+manifest.
 Repos with remote != "octavi" (los, octavi-gitlab, etc) are skipped — those
 already track upstream directly or live elsewhere.
 """
@@ -19,7 +21,33 @@ import xml.etree.ElementTree as ET
 
 def run(cmd, cwd=None, check=True):
     print(f"+ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if r.stdout:
+        print(r.stdout, end="" if r.stdout.endswith("\n") else "\n", flush=True)
+    if r.stderr:
+        print(r.stderr, end="" if r.stderr.endswith("\n") else "\n", flush=True)
+    if check and r.returncode != 0:
+        raise subprocess.CalledProcessError(r.returncode, cmd, r.stdout, r.stderr)
+    return r
+
+def get_manifest_path(args, workdir):
+    if args.manifest:
+        return args.manifest
+    dest = os.path.join(workdir, "manifest_src")
+    if os.path.exists(dest):
+        shutil.rmtree(dest)
+    clone_url = args.manifest_repo
+    push_token = os.environ.get("CAF_PUSH_TOKEN", "")
+    if push_token and clone_url.startswith("https://github.com/"):
+        clone_url = clone_url.replace(
+            "https://github.com/", f"https://x-access-token:{push_token}@github.com/"
+        )
+    run(["git", "clone", "--depth", "1", "--branch", args.manifest_branch, clone_url, dest])
+    path = os.path.join(dest, args.manifest_file)
+    if not os.path.exists(path):
+        print(f"! {args.manifest_file} not found in {args.manifest_repo} (branch {args.manifest_branch})")
+        sys.exit(1)
+    return path
 
 def branch_exists(url, branch):
     r = run(["git", "ls-remote", "--heads", url, branch], check=False)
@@ -51,7 +79,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--los-branch", default="lineage-24.0", help="LineageOS upstream branch to pull from")
     ap.add_argument("--target-branch", default="17", help="Branch to create on your fork")
-    ap.add_argument("--manifest", default="lineage_manifest.xml")
+    ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
+    ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
+    ap.add_argument("--manifest-file", default="lineage.xml")
+    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
     ap.add_argument("--los-org", default="LineageOS")
     ap.add_argument("--github-org", default="OctaviOS-Plus")
     ap.add_argument("--only-remote", default="octavi", help="Only process projects with this remote attr")
@@ -62,7 +93,8 @@ def main():
 
     os.makedirs(args.workdir, exist_ok=True)
 
-    tree = ET.parse(args.manifest)
+    manifest_path = get_manifest_path(args, args.workdir)
+    tree = ET.parse(manifest_path)
     root = tree.getroot()
 
     results = []
