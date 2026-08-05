@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Lineage sync: for every project in lineage_manifest.xml with remote="nexus",
-fetches the current LineageOS upstream branch (default lineage-24.0) and
-merges it into your fork's target branch (default 17), then pushes.
+Lineage sync: for every project with remote="nexus" in the manifest
+(fetched from android_manifest.git/lineage.xml unless --manifest points at
+a local file), fetches the current LineageOS upstream branch (default
+lineage-24.0) and merges it into your fork's target branch (default 17),
+then pushes.
 Unlike CAF sync there's no tag to diff — LOS branches move continuously —
 so this checks whether upstream's tip is already merged into your branch
 (git merge-base --is-ancestor) and skips if so. Otherwise merges and pushes.
@@ -18,7 +20,33 @@ import xml.etree.ElementTree as ET
 
 def run(cmd, cwd=None, check=True):
     print(f"+ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if r.stdout:
+        print(r.stdout, end="" if r.stdout.endswith("\n") else "\n", flush=True)
+    if r.stderr:
+        print(r.stderr, end="" if r.stderr.endswith("\n") else "\n", flush=True)
+    if check and r.returncode != 0:
+        raise subprocess.CalledProcessError(r.returncode, cmd, r.stdout, r.stderr)
+    return r
+
+def get_manifest_path(args, workdir):
+    if args.manifest:
+        return args.manifest
+    dest = os.path.join(workdir, "manifest_src")
+    if os.path.exists(dest):
+        shutil.rmtree(dest)
+    clone_url = args.manifest_repo
+    push_token = os.environ.get("CAF_PUSH_TOKEN", "")
+    if push_token and clone_url.startswith("https://github.com/"):
+        clone_url = clone_url.replace(
+            "https://github.com/", f"https://x-access-token:{push_token}@github.com/"
+        )
+    run(["git", "clone", "--depth", "1", "--branch", args.manifest_branch, clone_url, dest])
+    path = os.path.join(dest, args.manifest_file)
+    if not os.path.exists(path):
+        print(f"! {args.manifest_file} not found in {args.manifest_repo} (branch {args.manifest_branch})")
+        sys.exit(1)
+    return path
 
 def sync_repo(fork_name, los_org, los_branch, github_org, target_branch, workdir, push_token):
     los_url = f"https://github.com/{los_org}/{fork_name}.git"
@@ -62,7 +90,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--los-branch", default="lineage-24.0")
     ap.add_argument("--target-branch", default="17")
-    ap.add_argument("--manifest", default="lineage_manifest.xml")
+    ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
+    ap.add_argument("--manifest-repo", default="https://github.com/NexusOS-Plus/android_manifest.git")
+    ap.add_argument("--manifest-file", default="lineage.xml")
+    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
     ap.add_argument("--los-org", default="LineageOS")
     ap.add_argument("--github-org", default="NexusOS-Plus")
     ap.add_argument("--only-remote", default="nexus")
@@ -72,7 +103,8 @@ def main():
 
     os.makedirs(args.workdir, exist_ok=True)
 
-    tree = ET.parse(args.manifest)
+    manifest_path = get_manifest_path(args, args.workdir)
+    tree = ET.parse(manifest_path)
     root = tree.getroot()
 
     results = []

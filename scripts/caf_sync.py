@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 CAF tag sync: diffs project revisions between two CAF manifest tags for the
-repos listed in your caf_manifest.xml (path + fork name + remote).
+repos listed in the manifest (fetched from android_manifest.git/nexus.xml
+unless --manifest points at a local file: path + fork name + remote).
 Unchanged -> skip (no clone). Changed -> clone fork, fetch CAF rev, merge,
 push. Conflict -> abort merge, log, continue.
 """
@@ -15,7 +16,33 @@ import xml.etree.ElementTree as ET
 
 def run(cmd, cwd=None, check=True):
     print(f"+ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if r.stdout:
+        print(r.stdout, end="" if r.stdout.endswith("\n") else "\n", flush=True)
+    if r.stderr:
+        print(r.stderr, end="" if r.stderr.endswith("\n") else "\n", flush=True)
+    if check and r.returncode != 0:
+        raise subprocess.CalledProcessError(r.returncode, cmd, r.stdout, r.stderr)
+    return r
+
+def get_manifest_path(args, workdir):
+    if args.manifest:
+        return args.manifest
+    dest = os.path.join(workdir, "manifest_src")
+    if os.path.exists(dest):
+        shutil.rmtree(dest)
+    clone_url = args.manifest_repo
+    push_token = os.environ.get("CAF_PUSH_TOKEN", "")
+    if push_token and clone_url.startswith("https://github.com/"):
+        clone_url = clone_url.replace(
+            "https://github.com/", f"https://x-access-token:{push_token}@github.com/"
+        )
+    run(["git", "clone", "--depth", "1", "--branch", args.manifest_branch, clone_url, dest])
+    path = os.path.join(dest, args.manifest_file)
+    if not os.path.exists(path):
+        print(f"! {args.manifest_file} not found in {args.manifest_repo} (branch {args.manifest_branch})")
+        sys.exit(1)
+    return path
 
 def fetch_manifest(repo_url, tag, workdir):
     dest = os.path.join(workdir, f"manifest_{tag.replace('/', '_')}")
@@ -119,7 +146,10 @@ def main():
     ap.add_argument("--old-tag", required=True)
     ap.add_argument("--new-tag", required=True)
     ap.add_argument("--branch", required=True, help="Branch on your forks to merge into, e.g. 17")
-    ap.add_argument("--manifest", default="caf_manifest.xml")
+    ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
+    ap.add_argument("--manifest-repo", default="https://github.com/NexusOS-Plus/android_manifest.git")
+    ap.add_argument("--manifest-file", default="nexus.xml")
+    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
     ap.add_argument("--github-org", default="NexusOS-Plus")
     ap.add_argument("--workdir", default="_caf_work")
@@ -133,7 +163,8 @@ def main():
     old_projects, _ = parse_manifest(old_dir, f"{args.old_tag}.xml")
     new_projects, new_remotes = parse_manifest(new_dir, f"{args.new_tag}.xml")
 
-    my_repos = load_my_repos(args.manifest, args.github_org, args.branch)
+    manifest_path = get_manifest_path(args, args.workdir)
+    my_repos = load_my_repos(manifest_path, args.github_org, args.branch)
 
     results = []
     for repo_cfg in my_repos:

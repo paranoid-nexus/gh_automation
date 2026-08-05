@@ -29,5 +29,4 @@ jobs:
           python3 scripts/lineage_branch_init.py \
             --los-branch "${{ inputs.los_branch }}" \
             --target-branch "${{ inputs.target_branch }}" \
-            --manifest lineage_manifest.xml \
             ${{ inputs.force && '--force' || '' }}
