@@ -27,6 +27,13 @@ def run(cmd, cwd=None, check=True):
         raise subprocess.CalledProcessError(r.returncode, cmd, r.stdout, r.stderr)
     return r
 
+def load_excluded_paths(exclude_path):
+    if not os.path.exists(exclude_path):
+        return set()
+    tree = ET.parse(exclude_path)
+    root = tree.getroot()
+    return {p.get("path") for p in root.findall("project") if p.get("path")}
+
 def get_manifest_path(args, workdir):
     if args.manifest:
         return args.manifest
@@ -128,6 +135,7 @@ def main():
     ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
     ap.add_argument("--manifest-file", default="octavi.xml")
     ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
+    ap.add_argument("--exclude-manifest", default="exclude_manifest.xml", help="Local file listing project paths to skip")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
     ap.add_argument("--github-org", default="OctaviOS-Plus")
     ap.add_argument("--workdir", default="_caf_bootstrap")
@@ -144,11 +152,19 @@ def main():
     my_tree = ET.parse(manifest_path)
     my_root = my_tree.getroot()
 
+    excluded = load_excluded_paths(args.exclude_manifest)
+    if excluded:
+        print(f"  excluded {len(excluded)} path(s) from {args.exclude_manifest}")
+
     results = []
     for p in my_root.findall("project"):
         path = p.get("path")
         fork_name = p.get("name")
         fork_url = f"https://github.com/{args.github_org}/{fork_name}.git"
+
+        if path in excluded:
+            results.append({"repo": path, "status": "excluded"})
+            continue
 
         if path not in caf_projects:
             results.append({"repo": path, "status": "not_in_caf_tag"})
