@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Lineage sync: for every project with remote="octavi" in the manifest
+Lineage sync: for every project with remote="nexus" in the manifest
 (fetched from android_manifest.git/lineage.xml unless --manifest points at
 a local file), fetches the current LineageOS upstream branch (default
-lineage-24.0) and merges it into your fork's target branch (default 17),
+lineage-22.0) and merges it into your fork's target branch (default 15),
 then pushes.
 Unlike CAF sync there's no tag to diff — LOS branches move continuously —
 so this checks whether upstream's tip is already merged into your branch
@@ -67,8 +67,8 @@ def sync_repo(fork_name, los_org, los_branch, github_org, target_branch, workdir
         run(["git", "clone", "-b", target_branch, push_url, local_path])
         run(["git", "remote", "add", "los", los_url], cwd=local_path)
         run(["git", "fetch", "los", los_branch], cwd=local_path)
-        run(["git", "config", "user.email", "ci@octavios.local"], cwd=local_path)
-        run(["git", "config", "user.name", "OctaviOS Lineage Sync"], cwd=local_path)
+        run(["git", "config", "user.email", "ci@nexus.local"], cwd=local_path)
+        run(["git", "config", "user.name", "Nexus Lineage Sync"], cwd=local_path)
 
         # skip if upstream tip is already an ancestor of our branch (nothing new)
         check = run(["git", "merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD"], cwd=local_path, check=False)
@@ -88,15 +88,15 @@ def sync_repo(fork_name, los_org, los_branch, github_org, target_branch, workdir
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--los-branch", default="lineage-24.0")
-    ap.add_argument("--target-branch", default="17")
+    ap.add_argument("--los-branch", default="lineage-22.0")
+    ap.add_argument("--target-branch", default="15")
     ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
-    ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
+    ap.add_argument("--manifest-repo", default="https://github.com/paranoid-nexus/android_manifest.git")
     ap.add_argument("--manifest-file", default="lineage.xml")
-    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
+    ap.add_argument("--manifest-branch", default="15", help="Branch of the manifest repo to clone")
     ap.add_argument("--los-org", default="LineageOS")
-    ap.add_argument("--github-org", default="OctaviOS-Plus")
-    ap.add_argument("--only-remote", default="octavi")
+    ap.add_argument("--github-org", default="paranoid-nexus")
+    ap.add_argument("--only-remote", default="nexus")
     ap.add_argument("--workdir", default="_lineage_sync")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     args = ap.parse_args()

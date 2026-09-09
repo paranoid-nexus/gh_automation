@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 Bootstrap fork branches from LineageOS upstream.
-For every project with remote="octavi" in the manifest (fetched from
+For every project with remote="nexus" in the manifest (fetched from
 android_manifest.git/lineage.xml unless --manifest points at a local file),
-fetches the LineageOS branch (default lineage-24.0) from
-github.com/LineageOS/<name> and pushes it as a new branch (default 17) on
+fetches the LineageOS branch (default lineage-22.0) from
+github.com/LineageOS/<name> and pushes it as a new branch (default 15) on
 your fork. Full history, no merge — same pattern as caf_branch_init.py but
 sourced directly from LOS's GitHub instead of resolving through a CAF
 manifest.
-Repos with remote != "octavi" (los, octavi-gitlab, etc) are skipped — those
+Repos with remote != "nexus" (los, nexus-gitlab, etc) are skipped — those
 already track upstream directly or live elsewhere.
 """
 import argparse
@@ -77,15 +77,15 @@ def push_branch(los_url, los_branch, fork_url, target_branch, workdir, push_toke
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--los-branch", default="lineage-24.0", help="LineageOS upstream branch to pull from")
-    ap.add_argument("--target-branch", default="17", help="Branch to create on your fork")
+    ap.add_argument("--los-branch", default="lineage-22.0", help="LineageOS upstream branch to pull from")
+    ap.add_argument("--target-branch", default="15", help="Branch to create on your fork")
     ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
-    ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
+    ap.add_argument("--manifest-repo", default="https://github.com/paranoid-nexus/android_manifest.git")
     ap.add_argument("--manifest-file", default="lineage.xml")
-    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
+    ap.add_argument("--manifest-branch", default="15", help="Branch of the manifest repo to clone")
     ap.add_argument("--los-org", default="LineageOS")
-    ap.add_argument("--github-org", default="OctaviOS-Plus")
-    ap.add_argument("--only-remote", default="octavi", help="Only process projects with this remote attr")
+    ap.add_argument("--github-org", default="paranoid-nexus")
+    ap.add_argument("--only-remote", default="nexus", help="Only process projects with this remote attr")
     ap.add_argument("--workdir", default="_lineage_bootstrap")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     ap.add_argument("--force", action="store_true")

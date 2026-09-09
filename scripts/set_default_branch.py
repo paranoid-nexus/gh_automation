@@ -40,9 +40,9 @@ def branch_exists_on_github(token, org, repo_name, branch):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--branch", required=True, help="Branch to set as default, e.g. 17")
+    ap.add_argument("--branch", required=True, help="Branch to set as default, e.g. 15")
     ap.add_argument("--manifest", nargs="+", default=["caf_manifest.xml", "lineage_manifest.xml"])
-    ap.add_argument("--github-org", default="OctaviOS-Plus")
+    ap.add_argument("--github-org", default="paranoid-nexus")
     ap.add_argument("--token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     args = ap.parse_args()
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Bootstrap fork branches from a CAF tag.
-For each project in the manifest (fetched from android_manifest.git/octavi.xml
+For each project in the manifest (fetched from android_manifest.git/nexus.xml
 unless --manifest points at a local file), resolve the CAF revision at the
 given tag, fetch that commit, and push it as a new branch on your fork.
 No clone of your fork's existing history, no merge — just a fresh branch
@@ -129,15 +129,15 @@ def push_branch(caf_url, caf_rev, fork_url, branch, workdir, push_token, force):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.17.0.r1-07200-qssi.0")
-    ap.add_argument("--branch", required=True, help="Target branch on your fork, e.g. 17")
+    ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.15.0.r1-19000-qssi.0")
+    ap.add_argument("--branch", required=True, help="Target branch on your fork, e.g. 15")
     ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
-    ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
-    ap.add_argument("--manifest-file", default="octavi.xml")
-    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
+    ap.add_argument("--manifest-repo", default="https://github.com/paranoid-nexus/android_manifest.git")
+    ap.add_argument("--manifest-file", default="nexus.xml")
+    ap.add_argument("--manifest-branch", default="15", help="Branch of the manifest repo to clone")
     ap.add_argument("--exclude-manifest", default="exclude_manifest.xml", help="Local file listing project paths to skip")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
-    ap.add_argument("--github-org", default="OctaviOS-Plus")
+    ap.add_argument("--github-org", default="paranoid-nexus")
     ap.add_argument("--workdir", default="_caf_bootstrap")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     ap.add_argument("--force", action="store_true", help="Overwrite branch if it already exists")

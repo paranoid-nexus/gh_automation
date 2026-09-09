@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CAF tag sync: diffs project revisions between two CAF manifest tags for the
-repos listed in the manifest (fetched from android_manifest.git/octavi.xml
+repos listed in the manifest (fetched from android_manifest.git/nexus.xml
 unless --manifest points at a local file: path + fork name + remote).
 Unchanged -> skip (no clone). Changed -> clone fork, fetch CAF rev, merge,
 push. Conflict -> abort merge, log, continue.
@@ -134,8 +134,8 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token):
         run(["git", "clone", "-b", branch, push_url, local_path])
         run(["git", "remote", "add", "caf", caf_url], cwd=local_path)
         run(["git", "fetch", "caf", new_rev], cwd=local_path)
-        run(["git", "config", "user.email", "ci@octavios.local"], cwd=local_path)
-        run(["git", "config", "user.name", "OctaviOS CAF Sync"], cwd=local_path)
+        run(["git", "config", "user.email", "ci@nexusos.local"], cwd=local_path)
+        run(["git", "config", "user.name", "Nexus CAF Sync"], cwd=local_path)
 
         merge = run(["git", "merge", "--no-edit", "FETCH_HEAD"], cwd=local_path, check=False)
         if merge.returncode != 0:
@@ -152,14 +152,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--old-tag", required=True)
     ap.add_argument("--new-tag", required=True)
-    ap.add_argument("--branch", required=True, help="Branch on your forks to merge into, e.g. 17")
+    ap.add_argument("--branch", required=True, help="Branch on your forks to merge into, e.g. 15")
     ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
-    ap.add_argument("--manifest-repo", default="https://github.com/OctaviOS-Plus/android_manifest.git")
-    ap.add_argument("--manifest-file", default="octavi.xml")
-    ap.add_argument("--manifest-branch", default="17", help="Branch of the manifest repo to clone")
+    ap.add_argument("--manifest-repo", default="https://github.com/paranoid-nexus/android_manifest.git")
+    ap.add_argument("--manifest-file", default="nexus.xml")
+    ap.add_argument("--manifest-branch", default="15", help="Branch of the manifest repo to clone")
     ap.add_argument("--exclude-manifest", default="exclude_manifest.xml", help="Local file listing project paths to skip")
     ap.add_argument("--caf-manifest-url", default="https://git.codelinaro.org/clo/la/la/system/manifest.git")
-    ap.add_argument("--github-org", default="OctaviOS-Plus")
+    ap.add_argument("--github-org", default="paranoid-nexus")
     ap.add_argument("--workdir", default="_caf_work")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     args = ap.parse_args()
