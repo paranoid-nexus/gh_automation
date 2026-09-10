@@ -6,7 +6,8 @@ unless --manifest points at a local file), resolve the CAF revision at the
 given tag, fetch that commit, and push it as a new branch on your fork.
 No clone of your fork's existing history, no merge — just a fresh branch
 pointing at the CAF commit. If the branch already exists on the fork, skip
-(pass --force to overwrite).
+(pass --force to overwrite). If the fork repo itself doesn't exist yet on
+GitHub, it is created automatically before pushing.
 """
 import argparse
 import json
@@ -14,6 +15,8 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 def run(cmd, cwd=None, check=True):
@@ -105,6 +108,50 @@ def branch_exists(fork_url, branch):
     r = run(["git", "ls-remote", "--heads", fork_url, branch], check=False)
     return bool(r.stdout.strip())
 
+def repo_exists_on_github(token, org, repo_name):
+    url = f"https://api.github.com/repos/{org}/{repo_name}"
+    req = urllib.request.Request(url, method="GET")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError:
+        return False
+
+def create_repo_on_github(token, org, repo_name):
+    """Create repo_name under org. Returns (status_code, body_str)."""
+    url = f"https://api.github.com/orgs/{org}/repos"
+    body = json.dumps({"name": repo_name, "private": False}).encode()
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+def ensure_repo_exists(token, org, repo_name):
+    """Create the fork repo on GitHub if it doesn't already exist.
+    Returns (ok, detail) where ok is False only on a real failure."""
+    if repo_exists_on_github(token, org, repo_name):
+        return True, "already_exists"
+    if not token:
+        return False, "repo missing and no push token available to create it"
+    print(f"  repo {org}/{repo_name} not found, creating...")
+    status, body = create_repo_on_github(token, org, repo_name)
+    if status == 201:
+        return True, "created"
+    if status == 422:
+        # Likely "name already exists" race - treat as fine.
+        return True, "already_exists_race"
+    return False, f"repo create failed {status}: {body[:200]}"
+
 def push_branch(caf_url, caf_rev, fork_url, branch, workdir, push_token, force):
     push_url = fork_url
     if push_token and fork_url.startswith("https://github.com/"):
@@ -141,6 +188,7 @@ def main():
     ap.add_argument("--workdir", default="_caf_bootstrap")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     ap.add_argument("--force", action="store_true", help="Overwrite branch if it already exists")
+    ap.add_argument("--no-create-repo", action="store_true", help="Don't auto-create missing fork repos on GitHub")
     args = ap.parse_args()
 
     os.makedirs(args.workdir, exist_ok=True)
@@ -169,6 +217,12 @@ def main():
         if path not in caf_projects:
             results.append({"repo": path, "status": "not_in_caf_tag"})
             continue
+
+        if not args.no_create_repo:
+            ok, detail = ensure_repo_exists(args.push_token, args.github_org, fork_name)
+            if not ok:
+                results.append({"repo": path, "status": "error", "detail": detail})
+                continue
 
         caf_rev = caf_projects[path]["revision"]
         remote_name = caf_projects[path]["remote"]

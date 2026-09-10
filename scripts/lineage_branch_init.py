@@ -7,7 +7,8 @@ fetches the LineageOS branch (default lineage-22.0) from
 github.com/LineageOS/<name> and pushes it as a new branch (default 15) on
 your fork. Full history, no merge — same pattern as caf_branch_init.py but
 sourced directly from LOS's GitHub instead of resolving through a CAF
-manifest.
+manifest. If the fork repo doesn't exist yet on GitHub, it is created
+automatically before pushing.
 Repos with remote != "nexus" (los, nexus-gitlab, etc) are skipped — those
 already track upstream directly or live elsewhere.
 """
@@ -17,6 +18,8 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 def run(cmd, cwd=None, check=True):
@@ -52,6 +55,49 @@ def get_manifest_path(args, workdir):
 def branch_exists(url, branch):
     r = run(["git", "ls-remote", "--heads", url, branch], check=False)
     return bool(r.stdout.strip())
+
+def repo_exists_on_github(token, org, repo_name):
+    url = f"https://api.github.com/repos/{org}/{repo_name}"
+    req = urllib.request.Request(url, method="GET")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError:
+        return False
+
+def create_repo_on_github(token, org, repo_name):
+    """Create repo_name under org. Returns (status_code, body_str)."""
+    url = f"https://api.github.com/orgs/{org}/repos"
+    body = json.dumps({"name": repo_name, "private": False}).encode()
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Authorization", f"Bearer {token}")
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+def ensure_repo_exists(token, org, repo_name):
+    """Create the fork repo on GitHub if it doesn't already exist.
+    Returns (ok, detail) where ok is False only on a real failure."""
+    if repo_exists_on_github(token, org, repo_name):
+        return True, "already_exists"
+    if not token:
+        return False, "repo missing and no push token available to create it"
+    print(f"  repo {org}/{repo_name} not found, creating...")
+    status, body = create_repo_on_github(token, org, repo_name)
+    if status == 201:
+        return True, "created"
+    if status == 422:
+        return True, "already_exists_race"
+    return False, f"repo create failed {status}: {body[:200]}"
 
 def push_branch(los_url, los_branch, fork_url, target_branch, workdir, push_token, force):
     push_url = fork_url
@@ -89,6 +135,7 @@ def main():
     ap.add_argument("--workdir", default="_lineage_bootstrap")
     ap.add_argument("--push-token", default=os.environ.get("CAF_PUSH_TOKEN", ""))
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--no-create-repo", action="store_true", help="Don't auto-create missing fork repos on GitHub")
     args = ap.parse_args()
 
     os.makedirs(args.workdir, exist_ok=True)
@@ -111,6 +158,12 @@ def main():
         if not branch_exists(los_url, args.los_branch):
             results.append({"repo": path, "status": "los_branch_missing"})
             continue
+
+        if not args.no_create_repo:
+            ok, detail = ensure_repo_exists(args.push_token, args.github_org, fork_name)
+            if not ok:
+                results.append({"repo": path, "status": "error", "detail": detail})
+                continue
 
         exists = branch_exists(fork_url, args.target_branch)
         if exists and not args.force:
