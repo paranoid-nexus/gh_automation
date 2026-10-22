@@ -87,7 +87,7 @@ secrets are set) when one shows up.
 2. `CAF_PUSH_TOKEN` secret — write access to every fork repo, plus
    Administration scope for Set Default Branch.
 3. For Tag Watch: `caf_tag_state.json` with your current known tag, e.g.
-   `{"last_tag": "LA.QSSI.17.0.r1-07200-qssi.0"}`.
+   `{"last_tag": "LA.QSSI.17.0.r1-10900-qssi.0"}`.
 
 ## Typical flow
 

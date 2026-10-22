@@ -129,7 +129,7 @@ def push_branch(caf_url, caf_rev, fork_url, branch, workdir, push_token, force):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.17.0.r1-07200-qssi.0")
+    ap.add_argument("--tag", required=True, help="CAF tag e.g. LA.QSSI.17.0.r1-10900-qssi.0")
     ap.add_argument("--branch", required=True, help="Target branch on your fork, e.g. 17")
     ap.add_argument("--manifest", default=None, help="Local manifest file to use instead of fetching from --manifest-repo")
     ap.add_argument("--manifest-repo", default="https://github.com/NexusOS-Plus/android_manifest.git")

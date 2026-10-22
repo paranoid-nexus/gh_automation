@@ -6,11 +6,11 @@ on:
       old_tag:
         description: "Previous CAF tag"
         required: true
-        default: "LA.QSSI.17.0.r1-07200-qssi.0"
+        default: "LA.QSSI.17.0.r1-10900-qssi.0"
       new_tag:
         description: "New CAF tag to sync to"
         required: true
-        default: "LA.QSSI.17.0.r1-08000-qssi.0"
+        default: "LA.QSSI.17.0.r1-11800-qssi.0"
       branch:
         description: "Branch on your forks to merge into"
         required: true

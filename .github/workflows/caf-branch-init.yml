@@ -6,7 +6,7 @@ on:
       tag:
         description: "CAF tag to pull from"
         required: true
-        default: "LA.QSSI.17.0.r1-07200-qssi.0"
+        default: "LA.QSSI.17.0.r1-10900-qssi.0"
       branch:
         description: "Target branch name on your forks"
         required: true
