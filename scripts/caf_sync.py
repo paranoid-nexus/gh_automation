@@ -7,15 +7,20 @@ Unchanged -> skip (no clone). Changed -> clone fork, fetch CAF rev, merge,
 push. Conflict -> abort merge, log, continue.
 """
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
+
 def run(cmd, cwd=None, check=True):
-    print(f"+ {' '.join(cmd)}", flush=True)
+    token = os.environ.get("CAF_PUSH_TOKEN", "")
+    safe_cmd = [arg.replace(token, "***") if token else arg for arg in cmd]
+    print(f"+ {' '.join(safe_cmd)}", flush=True)
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if r.stdout:
         print(r.stdout, end="" if r.stdout.endswith("\n") else "\n", flush=True)
@@ -25,12 +30,14 @@ def run(cmd, cwd=None, check=True):
         raise subprocess.CalledProcessError(r.returncode, cmd, r.stdout, r.stderr)
     return r
 
+
 def load_excluded_paths(exclude_path):
     if not os.path.exists(exclude_path):
         return set()
     tree = ET.parse(exclude_path)
     root = tree.getroot()
     return {p.get("path") for p in root.findall("project") if p.get("path")}
+
 
 def get_manifest_path(args, workdir):
     if args.manifest:
@@ -51,12 +58,14 @@ def get_manifest_path(args, workdir):
         sys.exit(1)
     return path
 
+
 def fetch_manifest(repo_url, tag, workdir):
     dest = os.path.join(workdir, f"manifest_{tag.replace('/', '_')}")
     if os.path.exists(dest):
         shutil.rmtree(dest)
     run(["git", "clone", "--depth", "1", "--branch", tag, repo_url, dest])
     return dest
+
 
 def parse_manifest(manifest_dir, xml_file, _seen=None):
     if _seen is None:
@@ -95,9 +104,11 @@ def parse_manifest(manifest_dir, xml_file, _seen=None):
 
     return projects, remotes
 
+
 def project_git_url(remotes, remote_name, project_name):
     base = remotes.get(remote_name, "").rstrip("/")
     return f"{base}/{project_name}.git"
+
 
 def load_my_repos(manifest_path, github_org, branch):
     tree = ET.parse(manifest_path)
@@ -114,7 +125,20 @@ def load_my_repos(manifest_path, github_org, branch):
         })
     return repos
 
-def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token):
+
+def append_change_id(local_path):
+    msg = run(["git", "log", "-1", "--format=%B"], cwd=local_path).stdout.strip()
+    if "\nChange-Id: I" in msg or msg.startswith("Change-Id: I"):
+        return
+
+    head_sha = run(["git", "rev-parse", "HEAD"], cwd=local_path).stdout.strip()
+    raw = f"{head_sha}-{time.time_ns()}".encode("utf-8")
+    change_id = f"I{hashlib.sha1(raw).hexdigest()}"
+
+    run(["git", "commit", "--amend", "-m", msg, "-m", f"Change-Id: {change_id}"], cwd=local_path)
+
+
+def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token, new_tag):
     name = repo_cfg["name"]
     fork_url = repo_cfg["fork_url"]
     branch = repo_cfg["branch"]
@@ -137,16 +161,25 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token):
         run(["git", "config", "user.email", "NexusOS-OSS@users.noreply.github.com"], cwd=local_path)
         run(["git", "config", "user.name", "NexusOS-OSS"], cwd=local_path)
 
-        merge = run(["git", "merge", "--no-edit", "FETCH_HEAD"], cwd=local_path, check=False)
+        before_sha = run(["git", "rev-parse", "HEAD"], cwd=local_path).stdout.strip()
+
+        merge_msg = f"Merge tag '{new_tag}' of {caf_url} into {branch}"
+        merge = run(["git", "merge", "--no-ff", "-m", merge_msg, "FETCH_HEAD"], cwd=local_path, check=False)
         if merge.returncode != 0:
             run(["git", "merge", "--abort"], cwd=local_path, check=False)
             return {"repo": name, "status": "conflict", "detail": merge.stdout + merge.stderr}
 
+        after_sha = run(["git", "rev-parse", "HEAD"], cwd=local_path).stdout.strip()
+        if before_sha == after_sha:
+            return {"repo": name, "status": "up_to_date", "revision": new_rev}
+
+        append_change_id(local_path)
         run(["git", "push", "origin", f"HEAD:{branch}"], cwd=local_path)
         return {"repo": name, "status": "merged", "new_revision": new_rev}
 
     except subprocess.CalledProcessError as e:
         return {"repo": name, "status": "error", "detail": (e.stdout or "") + (e.stderr or "")}
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -202,7 +235,7 @@ def main():
         remote_name = new_projects[name]["remote"]
         caf_project_name = new_projects[name]["name"]
         caf_url = project_git_url(new_remotes, remote_name, caf_project_name)
-        res = sync_repo(repo_cfg, caf_url, new_rev, args.workdir, args.push_token)
+        res = sync_repo(repo_cfg, caf_url, new_rev, args.workdir, args.push_token, args.new_tag)
         res["old_revision"] = old_rev
         results.append(res)
 
@@ -221,6 +254,7 @@ def main():
 
     if any(r["status"] in ("conflict", "error") for r in results):
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
