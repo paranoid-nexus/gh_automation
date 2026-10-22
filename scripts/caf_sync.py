@@ -134,8 +134,8 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token):
         run(["git", "clone", "-b", branch, push_url, local_path])
         run(["git", "remote", "add", "caf", caf_url], cwd=local_path)
         run(["git", "fetch", "caf", new_rev], cwd=local_path)
-        run(["git", "config", "user.email", "ci@nexusos.local"], cwd=local_path)
-        run(["git", "config", "user.name", "NexusOS CAF Sync"], cwd=local_path)
+        run(["git", "config", "user.email", "NexusOS-OSS@users.noreply.github.com"], cwd=local_path)
+        run(["git", "config", "user.name", "NexusOS-OSS"], cwd=local_path)
 
         merge = run(["git", "merge", "--no-edit", "FETCH_HEAD"], cwd=local_path, check=False)
         if merge.returncode != 0:
