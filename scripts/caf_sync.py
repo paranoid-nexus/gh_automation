@@ -138,6 +138,14 @@ def append_change_id(local_path):
     run(["git", "commit", "--amend", "-m", msg, "-m", f"Change-Id: {change_id}"], cwd=local_path)
 
 
+def extract_conflict_files(output):
+    """Extracts specific conflicting file lines from git merge output."""
+    lines = [line.strip() for line in output.splitlines() if "CONFLICT" in line]
+    if lines:
+        return "\n".join(lines)
+    return output.strip()
+
+
 def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token, new_tag):
     name = repo_cfg["name"]
     fork_url = repo_cfg["fork_url"]
@@ -145,7 +153,7 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token, new_tag):
     local_path = os.path.join(workdir, "repos", repo_cfg["local_path"])
 
     if os.path.exists(local_path):
-        shutil.rmtree(local_path)
+        shutil.rmtree(local_path, ignore_errors=True)
     os.makedirs(os.path.dirname(local_path), exist_ok=True)
 
     push_url = fork_url
@@ -167,7 +175,14 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token, new_tag):
         merge = run(["git", "merge", "--no-ff", "-m", merge_msg, "FETCH_HEAD"], cwd=local_path, check=False)
         if merge.returncode != 0:
             run(["git", "merge", "--abort"], cwd=local_path, check=False)
-            return {"repo": name, "status": "conflict", "detail": merge.stdout + merge.stderr}
+            conflict_info = extract_conflict_files(merge.stdout + merge.stderr)
+            return {
+                "repo": name,
+                "status": "conflict",
+                "caf_url": caf_url,
+                "new_revision": new_rev,
+                "detail": conflict_info,
+            }
 
         after_sha = run(["git", "rev-parse", "HEAD"], cwd=local_path).stdout.strip()
         if before_sha == after_sha:
@@ -178,7 +193,108 @@ def sync_repo(repo_cfg, caf_url, new_rev, workdir, push_token, new_tag):
         return {"repo": name, "status": "merged", "new_revision": new_rev}
 
     except subprocess.CalledProcessError as e:
-        return {"repo": name, "status": "error", "detail": (e.stdout or "") + (e.stderr or "")}
+        return {
+            "repo": name,
+            "status": "error",
+            "detail": ((e.stdout or "") + (e.stderr or "")).strip(),
+        }
+    finally:
+        # Clean up cloned repo immediately so large repos (frameworks/base, Settings, etc.)
+        # do not fill up the runner's disk space.
+        if os.path.exists(local_path):
+            shutil.rmtree(local_path, ignore_errors=True)
+
+
+def sanitize_md(text, max_len=400):
+    if not text:
+        return ""
+    cleaned = text.strip()[:max_len]
+    cleaned = cleaned.replace("|", "\\|").replace("\r\n", "\n").replace("\n", "<br>")
+    return cleaned
+
+
+def write_summary(results, old_tag, new_tag):
+    grouped = {
+        "conflict": [r for r in results if r["status"] == "conflict"],
+        "error": [r for r in results if r["status"] == "error"],
+        "missing": [r for r in results if r["status"] == "missing_in_new_tag"],
+        "merged": [r for r in results if r["status"] == "merged"],
+        "up_to_date": [r for r in results if r["status"] == "up_to_date"],
+        "excluded": [r for r in results if r["status"] == "excluded"],
+    }
+
+    lines = [
+        f"## CAF Sync: `{old_tag}` -> `{new_tag}`\n",
+        f"**Total:** {len(results)} | "
+        f"**Merged:** {len(grouped['merged'])} | "
+        f"**Conflicts (Aborted):** {len(grouped['conflict'])} | "
+        f"**Errors:** {len(grouped['error'])} | "
+        f"**Missing:** {len(grouped['missing'])} | "
+        f"**Up to date:** {len(grouped['up_to_date'])} | "
+        f"**Excluded:** {len(grouped['excluded'])}\n",
+    ]
+
+    if grouped["conflict"]:
+        lines.append("### Aborted Merges (Conflicts)\n")
+        lines.append("| Repo | CAF Revision | Conflict Details |")
+        lines.append("|---|---|---|")
+        for r in grouped["conflict"]:
+            rev = f"`{r.get('new_revision', '')[:12]}`"
+            lines.append(f"| `{r['repo']}` | {rev} | {sanitize_md(r.get('detail', ''))} |")
+        lines.append("")
+
+    if grouped["error"]:
+        lines.append("### Errors\n")
+        lines.append("| Repo | Error Details |")
+        lines.append("|---|---|")
+        for r in grouped["error"]:
+            lines.append(f"| `{r['repo']}` | {sanitize_md(r.get('detail', ''))} |")
+        lines.append("")
+
+    if grouped["missing"]:
+        lines.append("### Missing in New Tag\n")
+        lines.append("| Repo |")
+        lines.append("|---|")
+        for r in grouped["missing"]:
+            lines.append(f"| `{r['repo']}` |")
+        lines.append("")
+
+    if grouped["merged"]:
+        lines.append("### Merged Successfully\n")
+        lines.append("| Repo | Old Revision | New Revision |")
+        lines.append("|---|---|---|")
+        for r in grouped["merged"]:
+            old_rev = f"`{(r.get('old_revision') or 'N/A')[:12]}`"
+            new_rev = f"`{(r.get('new_revision') or '')[:12]}`"
+            lines.append(f"| `{r['repo']}` | {old_rev} | {new_rev} |")
+        lines.append("")
+
+    if grouped["up_to_date"]:
+        lines.append(f"<details><summary><b>Up to Date ({len(grouped['up_to_date'])})</b></summary>\n")
+        lines.append("| Repo | Revision |")
+        lines.append("|---|---|")
+        for r in grouped["up_to_date"]:
+            rev = f"`{(r.get('revision') or '')[:12]}`"
+            lines.append(f"| `{r['repo']}` | {rev} |")
+        lines.append("\n</details>\n")
+
+    if grouped["excluded"]:
+        lines.append(f"<details><summary><b>Excluded ({len(grouped['excluded'])})</b></summary>\n")
+        lines.append("| Repo |")
+        lines.append("|---|")
+        for r in grouped["excluded"]:
+            lines.append(f"| `{r['repo']}` |")
+        lines.append("\n</details>\n")
+
+    summary_md = "\n".join(lines)
+
+    # Print categorized summary to console logs as well
+    print("\n" + summary_md, flush=True)
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as f:
+            f.write(summary_md + "\n")
 
 
 def main():
@@ -239,18 +355,11 @@ def main():
         res["old_revision"] = old_rev
         results.append(res)
 
-    print("\n=== CAF SYNC SUMMARY ===")
+    print("\n=== RAW JSON RESULTS ===")
     for r in results:
         print(json.dumps(r))
 
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a") as f:
-            f.write(f"## CAF Sync: {args.old_tag} -> {args.new_tag}\n\n")
-            f.write("| Repo | Status | Detail |\n|---|---|---|\n")
-            for r in results:
-                detail = r.get("new_revision") or r.get("revision") or r.get("detail", "")[:200]
-                f.write(f"| {r['repo']} | {r['status']} | {detail} |\n")
+    write_summary(results, args.old_tag, args.new_tag)
 
     if any(r["status"] in ("conflict", "error") for r in results):
         sys.exit(1)
